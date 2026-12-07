@@ -40,11 +40,11 @@
 #include <esp_rmaker_ota.h>
 #include <esp_rmaker_utils.h>
 #include <esp_rmaker_console.h>
-#include <app_wifi.h>
+#include <app_network.h>
 #include <app_insights.h>
 
 /* Set to 0 when your DHT11 is wired. 1 = fake data so you can test cloud/app/voice first. */
-#define SIMULATE_SENSOR   1
+#define SIMULATE_SENSOR   0
 #if !SIMULATE_SENSOR
 #include "dht.h"
 #endif
@@ -93,8 +93,10 @@ static void sensor_task(void *arg)
         m.temp = t; m.hum = 60.0f;
 #else
         float h = 0, tc = 0;
-        if (dht_read_float_data(DHT_TYPE_DHT11, PIN_DHT, &h, &tc) != ESP_OK) {
-            ESP_LOGW(TAG, "DHT11 read failed");
+        esp_err_t err = dht_read_float_data(DHT_TYPE_DHT11, PIN_DHT, &h, &tc);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "DHT11 read failed (%s); check sensor power, GPIO%d wiring, and pull-up",
+                     esp_err_to_name(err), PIN_DHT);
             continue;
         }
         m.temp = tc; m.hum = h;
@@ -185,9 +187,12 @@ static esp_err_t write_cb(const esp_rmaker_device_t *device, const esp_rmaker_pa
 static void net_event_handler(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        const wifi_event_sta_disconnected_t *event = data;
         xEventGroupClearBits(s_net_evt, NET_UP);
         xEventGroupSetBits(s_net_evt, NET_DOWN);
         gpio_set_level(PIN_WIFI_LED, 0);
+        ESP_LOGW(TAG, "Wi-Fi disconnected (reason=%d); app_network will retry",
+                 event ? event->reason : -1);
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         xEventGroupClearBits(s_net_evt, NET_DOWN);
         xEventGroupSetBits(s_net_evt, NET_UP);
@@ -198,22 +203,19 @@ static void net_event_handler(void *arg, esp_event_base_t base, int32_t id, void
 
 static void net_task(void *arg)
 {
-    TickType_t backoff = pdMS_TO_TICKS(5000);
     for (;;) {
         EventBits_t b = xEventGroupWaitBits(s_net_evt, NET_DOWN | NET_KICK, pdFALSE, pdFALSE, portMAX_DELAY);
         if (b & NET_KICK) {                         /* button short press: force re-handshake */
             xEventGroupClearBits(s_net_evt, NET_KICK);
             ESP_LOGW(TAG, "Manual re-handshake");
-            esp_wifi_disconnect();
-            esp_wifi_connect();
+            esp_err_t err = esp_wifi_disconnect();
+            if (err != ESP_OK && err != ESP_ERR_WIFI_NOT_CONNECT) {
+                ESP_LOGW(TAG, "Wi-Fi disconnect request failed: %s", esp_err_to_name(err));
+            }
         }
-        while (xEventGroupGetBits(s_net_evt) & NET_DOWN) {
-            /* wait for NET_UP with timeout = event-driven backoff, not a delay */
-            EventBits_t r = xEventGroupWaitBits(s_net_evt, NET_UP, pdFALSE, pdFALSE, backoff);
-            if (r & NET_UP) { backoff = pdMS_TO_TICKS(5000); break; }
-            ESP_LOGW(TAG, "Still offline, retrying Wi-Fi");
-            esp_wifi_connect();                     /* harmless if stack is already retrying */
-            if (backoff < pdMS_TO_TICKS(60000)) backoff *= 2;
+        if (xEventGroupGetBits(s_net_evt) & NET_DOWN) {
+            /* app_network reconnects on each disconnect; wait for its got-IP event. */
+            xEventGroupWaitBits(s_net_evt, NET_UP, pdFALSE, pdFALSE, portMAX_DELAY);
         }
     }
 }
@@ -299,7 +301,7 @@ void app_main(void)
     s_net_evt  = xEventGroupCreate();
 
     esp_rmaker_console_init();
-    app_wifi_init();                    /* creates netif + default event loop */
+    app_network_init();                    /* creates netif + default event loop */
     esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, net_event_handler, NULL);
     esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, net_event_handler, NULL);
     esp_event_handler_register(RMAKER_OTA_EVENT, ESP_EVENT_ANY_ID, ota_event_handler, NULL);
@@ -354,7 +356,7 @@ void app_main(void)
     xTaskNotifyGive(s_sensor_task);     /* first reading immediately */
 
     esp_rmaker_start();
-    err = app_wifi_start(POP_TYPE_RANDOM);   /* BLE/SoftAP provisioning via RainMaker app */
+    err = app_network_start(POP_TYPE_RANDOM);   /* BLE/SoftAP provisioning via RainMaker app */
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "Wi-Fi start failed");
         abort();

@@ -11,9 +11,14 @@ endif()
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 
 set(EXTRA_COMPONENT_DIRS
-    ${RMAKER_PATH}/components/esp-insights/components
     ${RMAKER_PATH}/components
     ${RMAKER_PATH}/examples/common)
+
+set(EXCLUDE_COMPONENTS
+    rmaker_matter_controller
+    ledc_driver
+    gpio_button
+    ws2812_led)
 
 # Bump this (e.g. 1.0.0 -> 1.1.0) when you build the OTA update image
 set(PROJECT_VER "1.0.0")
