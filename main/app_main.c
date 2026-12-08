@@ -21,6 +21,7 @@
 #include <string.h>
 #include <inttypes.h>
 #include <stdbool.h>
+#include <time.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "freertos/queue.h"
@@ -38,6 +39,7 @@
 #include <esp_rmaker_standard_types.h>
 #include <esp_rmaker_standard_params.h>
 #include <esp_rmaker_standard_devices.h>
+#include <esp_rmaker_time_sync.h>
 #include <esp_rmaker_ota.h>
 #include <esp_rmaker_utils.h>
 #include <esp_rmaker_console.h>
@@ -58,6 +60,7 @@
 
 #define SAMPLE_PERIOD_MS     5000
 #define CLOUD_REPORT_PERIOD_MS 30000
+#define HISTORY_REPORT_PERIOD_MS 300000
 #define ALERT_COOLDOWN_MS    60000
 #define ALERT_RETRY_MS       15000
 #define LONG_PRESS_MS        3000
@@ -112,19 +115,40 @@ static void sensor_task(void *arg)
 }
 
 /* ---------- Task 2: cloud ---------- */
+static void report_sensor_history(const esp_rmaker_param_t *param, float value, int timestamp)
+{
+    esp_err_t err = esp_rmaker_param_report_simple_ts_data(param, esp_rmaker_float(value),
+                                                           timestamp, 0);
+    const char *name = esp_rmaker_param_get_name(param);
+    if (err == ESP_OK) {
+        ESP_LOGI(TAG, "History publish accepted for %s at %d: %.1f", name, timestamp, value);
+    } else {
+        ESP_LOGW(TAG, "History publish failed for %s at %d: %s", name, timestamp,
+                 esp_err_to_name(err));
+    }
+}
+
 static void cloud_task(void *arg)
 {
     sensor_msg_t m;
     int64_t next_report_ms = 0;
+    int64_t next_history_ms = esp_timer_get_time() / 1000 + HISTORY_REPORT_PERIOD_MS;
     for (;;) {
         if (xQueueReceive(s_q_cloud, &m, portMAX_DELAY) != pdTRUE) continue;
 
         int64_t now = esp_timer_get_time() / 1000;
-        if (now < next_report_ms ||
-            !(xEventGroupGetBits(s_net_evt) & MQTT_READY) ||
+        if (!(xEventGroupGetBits(s_net_evt) & MQTT_READY) ||
             esp_rmaker_get_state() != ESP_RMAKER_STATE_STARTED) {
             continue;
         }
+        if (now >= next_history_ms && esp_rmaker_time_check()) {
+            int timestamp = (int)time(NULL);
+            next_history_ms = now + HISTORY_REPORT_PERIOD_MS;
+            report_sensor_history(s_temp_param, m.temp, timestamp);
+            report_sensor_history(s_hum_param, m.hum, timestamp);
+        }
+        if (now < next_report_ms) continue;
+
         next_report_ms = now + CLOUD_REPORT_PERIOD_MS;
 
         esp_err_t err = esp_rmaker_param_update(s_temp_param, esp_rmaker_float(m.temp));
@@ -355,17 +379,14 @@ void app_main(void)
     s_sensor_dev = esp_rmaker_device_create("Room Sensor", ESP_RMAKER_DEVICE_TEMP_SENSOR, NULL);
     esp_rmaker_device_add_cb(s_sensor_dev, write_cb, NULL);
     esp_rmaker_device_add_param(s_sensor_dev, esp_rmaker_name_param_create(ESP_RMAKER_DEF_NAME_PARAM, "Room Sensor"));
-    /* Pause sensor history to isolate alert delivery. After verifying alerts, add
-     * explicit time-series uploads at a longer interval (start with 5 minutes)
-     * and measure MQTT headroom with Insights enabled. Keep live reports batched.
-     */
     s_temp_param = esp_rmaker_param_create("Temperature", ESP_RMAKER_PARAM_TEMPERATURE,
-                                           esp_rmaker_float(25.0), PROP_FLAG_READ);
+                                           esp_rmaker_float(25.0),
+                                           PROP_FLAG_READ | PROP_FLAG_SIMPLE_TIME_SERIES);
     esp_rmaker_param_add_ui_type(s_temp_param, ESP_RMAKER_UI_TEXT);
     esp_rmaker_device_add_param(s_sensor_dev, s_temp_param);
     esp_rmaker_device_assign_primary_param(s_sensor_dev, s_temp_param);
     s_hum_param = esp_rmaker_param_create("Humidity", NULL, esp_rmaker_float(50.0),
-                                          PROP_FLAG_READ);
+                                          PROP_FLAG_READ | PROP_FLAG_SIMPLE_TIME_SERIES);
     esp_rmaker_param_add_ui_type(s_hum_param, ESP_RMAKER_UI_TEXT);
     esp_rmaker_device_add_param(s_sensor_dev, s_hum_param);
     s_thr_param = esp_rmaker_param_create("Threshold", NULL, esp_rmaker_int(DEFAULT_THRESHOLD_C),
