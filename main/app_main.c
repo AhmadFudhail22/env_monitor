@@ -34,6 +34,7 @@
 #include "driver/gpio.h"
 
 #include <esp_rmaker_core.h>
+#include <esp_rmaker_common_events.h>
 #include <esp_rmaker_standard_types.h>
 #include <esp_rmaker_standard_params.h>
 #include <esp_rmaker_standard_devices.h>
@@ -56,7 +57,9 @@
 #define PIN_BUTTON   GPIO_NUM_9
 
 #define SAMPLE_PERIOD_MS     5000
+#define CLOUD_REPORT_PERIOD_MS 30000
 #define ALERT_COOLDOWN_MS    60000
+#define ALERT_RETRY_MS       15000
 #define LONG_PRESS_MS        3000
 #define DEFAULT_THRESHOLD_C  35
 
@@ -70,6 +73,7 @@ typedef struct { cmd_type_t type; bool on; } ctrl_msg_t;
 #define NET_UP    BIT0
 #define NET_DOWN  BIT1
 #define NET_KICK  BIT2
+#define MQTT_READY BIT3
 
 static QueueHandle_t s_q_cloud, s_q_notify, s_q_ctrl, s_q_btn;
 static EventGroupHandle_t s_net_evt;
@@ -102,7 +106,7 @@ static void sensor_task(void *arg)
         m.temp = tc; m.hum = h;
 #endif
         ESP_LOGI(TAG, "Temp %.1f C  Hum %.1f %%", m.temp, m.hum);
-        xQueueSend(s_q_cloud, &m, 0);
+        xQueueOverwrite(s_q_cloud, &m);
         xQueueSend(s_q_notify, &m, 0);
     }
 }
@@ -111,12 +115,27 @@ static void sensor_task(void *arg)
 static void cloud_task(void *arg)
 {
     sensor_msg_t m;
+    int64_t next_report_ms = 0;
     for (;;) {
-        if (xQueueReceive(s_q_cloud, &m, portMAX_DELAY) == pdTRUE) {
-            if (xEventGroupGetBits(s_net_evt) & NET_UP) {
-                esp_rmaker_param_update_and_report(s_temp_param, esp_rmaker_float(m.temp));
-                esp_rmaker_param_update_and_report(s_hum_param, esp_rmaker_float(m.hum));
-            }
+        if (xQueueReceive(s_q_cloud, &m, portMAX_DELAY) != pdTRUE) continue;
+
+        int64_t now = esp_timer_get_time() / 1000;
+        if (now < next_report_ms ||
+            !(xEventGroupGetBits(s_net_evt) & MQTT_READY) ||
+            esp_rmaker_get_state() != ESP_RMAKER_STATE_STARTED) {
+            continue;
+        }
+        next_report_ms = now + CLOUD_REPORT_PERIOD_MS;
+
+        esp_err_t err = esp_rmaker_param_update(s_temp_param, esp_rmaker_float(m.temp));
+        if (err == ESP_OK) {
+            err = esp_rmaker_param_update(s_hum_param, esp_rmaker_float(m.hum));
+        }
+        if (err == ESP_OK) {
+            err = esp_rmaker_report_updated_params();
+        }
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "Sensor parameter report request failed: %s", esp_err_to_name(err));
         }
     }
 }
@@ -125,7 +144,7 @@ static void cloud_task(void *arg)
 static void notify_task(void *arg)
 {
     sensor_msg_t m;
-    int64_t last_alert_ms = -ALERT_COOLDOWN_MS;
+    int64_t next_alert_attempt_ms = 0;
     bool alarm_on = false;
     for (;;) {
         if (xQueueReceive(s_q_notify, &m, portMAX_DELAY) != pdTRUE) continue;
@@ -138,13 +157,21 @@ static void notify_task(void *arg)
                 ctrl_msg_t c = { CMD_ALARM, true };       /* local buzzer works even offline */
                 xQueueSend(s_q_ctrl, &c, 0);
             }
-            if ((now - last_alert_ms) >= ALERT_COOLDOWN_MS &&
-                (xEventGroupGetBits(s_net_evt) & NET_UP)) {
+            if (now >= next_alert_attempt_ms &&
+                (xEventGroupGetBits(s_net_evt) & MQTT_READY) &&
+                esp_rmaker_get_state() == ESP_RMAKER_STATE_STARTED) {
                 char msg[96];
                 snprintf(msg, sizeof(msg), "Warning! High Temperature Detected: %.0f°C", m.temp);
-                esp_rmaker_raise_alert(msg);              /* -> push notification on phone */
-                last_alert_ms = now;
-                ESP_LOGW(TAG, "Alert sent: %s", msg);
+                esp_err_t err = esp_rmaker_raise_alert(msg);
+                int64_t completed_ms = esp_timer_get_time() / 1000;
+                if (err == ESP_OK) {
+                    next_alert_attempt_ms = completed_ms + ALERT_COOLDOWN_MS;
+                    ESP_LOGI(TAG, "Alert publish accepted: %s", msg);
+                } else {
+                    next_alert_attempt_ms = completed_ms + ALERT_RETRY_MS;
+                    ESP_LOGW(TAG, "Alert publish failed: %s, retry in at least %d s",
+                             esp_err_to_name(err), ALERT_RETRY_MS / 1000);
+                }
             }
         } else if (alarm_on && m.temp < (thr - 1)) {      /* 1 degree hysteresis */
             alarm_on = false;
@@ -184,11 +211,20 @@ static esp_err_t write_cb(const esp_rmaker_device_t *device, const esp_rmaker_pa
 }
 
 /* ---------- Wi-Fi recovery (event-driven, non-blocking) ---------- */
+static void mqtt_event_handler(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    if (id == RMAKER_MQTT_EVENT_CONNECTED) {
+        xEventGroupSetBits(s_net_evt, MQTT_READY);
+    } else if (id == RMAKER_MQTT_EVENT_DISCONNECTED) {
+        xEventGroupClearBits(s_net_evt, MQTT_READY);
+    }
+}
+
 static void net_event_handler(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         const wifi_event_sta_disconnected_t *event = data;
-        xEventGroupClearBits(s_net_evt, NET_UP);
+        xEventGroupClearBits(s_net_evt, NET_UP | MQTT_READY);
         xEventGroupSetBits(s_net_evt, NET_DOWN);
         gpio_set_level(PIN_WIFI_LED, 0);
         ESP_LOGW(TAG, "Wi-Fi disconnected (reason=%d); app_network will retry",
@@ -295,7 +331,7 @@ void app_main(void)
     esp_log_level_set("mqtt_client", ESP_LOG_DEBUG);
     esp_log_level_set("esp_mqtt_glue", ESP_LOG_DEBUG);
 
-    s_q_cloud  = xQueueCreate(8, sizeof(sensor_msg_t));
+    s_q_cloud  = xQueueCreate(1, sizeof(sensor_msg_t));
     s_q_notify = xQueueCreate(8, sizeof(sensor_msg_t));
     s_q_ctrl   = xQueueCreate(8, sizeof(ctrl_msg_t));
     s_q_btn    = xQueueCreate(8, 16);
@@ -306,6 +342,10 @@ void app_main(void)
     esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, net_event_handler, NULL);
     esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, net_event_handler, NULL);
     esp_event_handler_register(RMAKER_OTA_EVENT, ESP_EVENT_ANY_ID, ota_event_handler, NULL);
+    ESP_ERROR_CHECK(esp_event_handler_register(RMAKER_COMMON_EVENT, RMAKER_MQTT_EVENT_CONNECTED,
+                                               mqtt_event_handler, NULL));
+    ESP_ERROR_CHECK(esp_event_handler_register(RMAKER_COMMON_EVENT, RMAKER_MQTT_EVENT_DISCONNECTED,
+                                               mqtt_event_handler, NULL));
 
     esp_rmaker_config_t cfg = { .enable_time_sync = true };
     esp_rmaker_node_t *node = esp_rmaker_node_init(&cfg, "Env Monitor", "Environment Monitor");
@@ -315,13 +355,17 @@ void app_main(void)
     s_sensor_dev = esp_rmaker_device_create("Room Sensor", ESP_RMAKER_DEVICE_TEMP_SENSOR, NULL);
     esp_rmaker_device_add_cb(s_sensor_dev, write_cb, NULL);
     esp_rmaker_device_add_param(s_sensor_dev, esp_rmaker_name_param_create(ESP_RMAKER_DEF_NAME_PARAM, "Room Sensor"));
+    /* Pause sensor history to isolate alert delivery. After verifying alerts, add
+     * explicit time-series uploads at a longer interval (start with 5 minutes)
+     * and measure MQTT headroom with Insights enabled. Keep live reports batched.
+     */
     s_temp_param = esp_rmaker_param_create("Temperature", ESP_RMAKER_PARAM_TEMPERATURE,
-                                           esp_rmaker_float(25.0), PROP_FLAG_READ | PROP_FLAG_TIME_SERIES);
+                                           esp_rmaker_float(25.0), PROP_FLAG_READ);
     esp_rmaker_param_add_ui_type(s_temp_param, ESP_RMAKER_UI_TEXT);
     esp_rmaker_device_add_param(s_sensor_dev, s_temp_param);
     esp_rmaker_device_assign_primary_param(s_sensor_dev, s_temp_param);
     s_hum_param = esp_rmaker_param_create("Humidity", NULL, esp_rmaker_float(50.0),
-                                          PROP_FLAG_READ | PROP_FLAG_TIME_SERIES);
+                                          PROP_FLAG_READ);
     esp_rmaker_param_add_ui_type(s_hum_param, ESP_RMAKER_UI_TEXT);
     esp_rmaker_device_add_param(s_sensor_dev, s_hum_param);
     s_thr_param = esp_rmaker_param_create("Threshold", NULL, esp_rmaker_int(DEFAULT_THRESHOLD_C),
