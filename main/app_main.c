@@ -179,7 +179,7 @@ static esp_err_t write_cb(const esp_rmaker_device_t *device, const esp_rmaker_pa
         s_threshold = val.val.i;
         ESP_LOGI(TAG, "Threshold -> %d", val.val.i);
     }
-    esp_rmaker_param_update(param, val);
+    esp_rmaker_param_update_and_report(param, val);
     return ESP_OK;
 }
 
@@ -291,8 +291,9 @@ void app_main(void)
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         nvs_flash_erase(); nvs_flash_init();
     }
-    app_insights_enable();              /* Espressif Insights */
     gpio_setup();
+    esp_log_level_set("mqtt_client", ESP_LOG_DEBUG);
+    esp_log_level_set("esp_mqtt_glue", ESP_LOG_DEBUG);
 
     s_q_cloud  = xQueueCreate(8, sizeof(sensor_msg_t));
     s_q_notify = xQueueCreate(8, sizeof(sensor_msg_t));
@@ -342,6 +343,7 @@ void app_main(void)
     esp_rmaker_node_add_device(node, s_fan_dev);
 
     esp_rmaker_ota_enable_default();    /* OTA from RainMaker cloud */
+    app_insights_enable();              /* Requires RainMaker node initialization. */
 
     /* Tasks */
     xTaskCreate(sensor_task,  "sensor",  3072, NULL, 5, &s_sensor_task);

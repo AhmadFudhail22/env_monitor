@@ -9,5 +9,7 @@ CONFIG_BT_ENABLED=y
 CONFIG_BT_NIMBLE_ENABLED=y
 # Insights (verify in `idf.py menuconfig` -> search "insights"; option names can differ by version)
 CONFIG_ESP_INSIGHTS_ENABLED=y
+CONFIG_ESP_INSIGHTS_TRANSPORT_MQTT=y
+CONFIG_ESP_INSIGHTS_CMD_RESP_ENABLED=y
 # Core dump to flash helps Insights show crash reports
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
