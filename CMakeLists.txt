@@ -21,6 +21,6 @@ set(EXCLUDE_COMPONENTS
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 
 # Bump this (e.g. 1.0.0 -> 1.1.0) when you build the OTA update image
-set(PROJECT_VER "1.0.0")
+set(PROJECT_VER "1.0.1")
 
 project(env_monitor)
