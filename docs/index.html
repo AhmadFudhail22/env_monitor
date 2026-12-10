@@ -1,203 +1,296 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Smart Environmental Monitor - EGB 4143 Project</title>
-<style>
-  :root { --bg:#fff; --fg:#1c2430; --muted:#5b6678; --accent:#0b6e4f; --card:#f3f6f5; --line:#d9e0de; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#12171c; --fg:#e6ebf0; --muted:#9aa6b4; --accent:#4fd1a1; --card:#1b232b; --line:#2a343e; }
-  }
-  * { box-sizing: border-box; }
-  body { margin:0; font:16px/1.65 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--fg); }
-  header { padding:48px 20px 32px; border-bottom:1px solid var(--line); text-align:center; }
-  header h1 { margin:0 0 8px; font-size:2rem; }
-  header p { margin:4px 0; color:var(--muted); }
-  nav { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); padding:10px 16px; display:flex; gap:14px; flex-wrap:wrap; justify-content:center; z-index:5; }
-  nav a { color:var(--accent); text-decoration:none; font-size:.92rem; }
-  main { max-width:900px; margin:0 auto; padding:0 20px 80px; }
-  section { padding-top:40px; }
-  h2 { border-left:4px solid var(--accent); padding-left:12px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:14px 0; }
-  table { width:100%; border-collapse:collapse; margin:12px 0; font-size:.95rem; }
-  th,td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
-  th { background:var(--card); }
-  code, pre { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:.88rem; }
-  pre { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px; overflow-x:auto; }
-  .video { position:relative; padding-top:56.25%; border-radius:10px; overflow:hidden; border:1px solid var(--line); }
-  .video iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
-  .todo { color:#b45309; font-weight:600; }
-  img { max-width:100%; height:auto; border-radius:8px; border:1px solid var(--line); }
-  figure { margin:16px 0; } figcaption { color:var(--muted); font-size:.88rem; text-align:center; }
-  footer { text-align:center; color:var(--muted); padding:30px 10px; border-top:1px solid var(--line); font-size:.9rem; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Engineering project report for the ESP32-C3 Smart Environmental Monitor.">
+  <title>Smart Environmental Monitor | EGB 4143</title>
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
-<body>
-<header>
-  <h1>Smart Environmental Monitor</h1>
-  <p>EGB 4143 Real-Time Embedded Systems - September 2026 Semester</p>
-  <p>Universiti Teknologi PETRONAS | <span class="todo">[Ahmad Fudhail Bin Mohd Farizal & Muhammad Ammar Bin Mohamad Ali] - [22006651 & 22012177]</span></p>
-  <p><a href="https://github.com/YOUR-USERNAME/env_monitor" style="color:var(--accent)">GitHub Repository</a> (<span class="todo">https://github.com/AhmadFudhail22/env_monitor</span>)</p>
-</header>
+<body id="top">
+  <a class="skip" href="#overview">Skip to report</a>
+  <header class="hero">
+    <div class="wrap hero-inner">
+      <div>
+        <p class="eyebrow">EGB 4143 · Real-Time Embedded Systems</p>
+        <p class="institution">Universiti Teknologi PETRONAS</p>
+        <h1>Smart Environmental Monitor</h1>
+        <p class="lede">An ESP32-C3 data logger that measures room temperature and humidity, raises local and mobile alerts, and records historical readings in ESP RainMaker Classic.</p>
+        <div class="hero-links"><a class="primary" href="#results">View verification results</a><a href="https://github.com/AhmadFudhail22/env_monitor">GitHub repository <span aria-hidden="true">↗</span></a></div>
+      </div>
+      <dl class="spec">
+        <div><dt>Firmware</dt><dd>v1.0.1</dd></div>
+        <div><dt>Controller</dt><dd>XIAO ESP32-C3</dd></div>
+        <div><dt>Sensor</dt><dd>DHT11</dd></div>
+        <div><dt>Cloud</dt><dd>RainMaker Classic</dd></div>
+      </dl>
+    </div>
+  </header>
 
-<nav>
-  <a href="#intro">Introduction</a><a href="#hardware">Hardware</a><a href="#firmware">Firmware</a>
-  <a href="#rtos">RTOS</a><a href="#cloud">Cloud</a><a href="#notify">Notifications</a>
-  <a href="#voice">Voice</a><a href="#ota">OTA</a><a href="#insights">Insights</a>
-  <a href="#results">Results</a><a href="#video">Video</a>
-</nav>
+  <div class="wrap report-layout">
+    <nav class="contents" aria-label="Report contents">
+      <p>On this page</p>
+      <ul>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#hardware">Hardware and schematic</a></li>
+        <li><a href="#architecture">System architecture</a></li>
+        <li><a href="#firmware">Firmware and FreeRTOS</a></li>
+        <li><a href="#cloud">RainMaker and controls</a></li>
+        <li><a href="#recovery">Power and Wi-Fi recovery</a></li>
+        <li><a href="#diagnostics">ESP Insights</a></li>
+        <li><a href="#ota">Wireless OTA update</a></li>
+        <li><a href="#voice">Google Home and Gemini</a></li>
+        <li><a href="#results">Experimental results</a></li>
+        <li><a href="#challenges">Challenges and limitations</a></li>
+        <li><a href="#demo">Demonstration video</a></li>
+        <li><a href="#conclusion">Conclusion and references</a></li>
+        <li><a href="#team">Project team</a></li>
+      </ul>
+    </nav>
 
-<main>
+    <main>
+      <section id="overview">
+        <h2>Project overview</h2>
+        <p>The monitor combines periodic sensing, local threshold evaluation, cloud reporting, and remote GPIO control. Its objectives are to retain useful environmental history, keep the audible alarm available during network outages, and demonstrate provisioning, diagnostics, and firmware updates on a working embedded device.</p>
+        <div class="metrics" aria-label="Configured reporting intervals">
+          <div><strong>5 s</strong><span>DHT11 sampling</span></div>
+          <div><strong>30 s</strong><span>Combined live report</span></div>
+          <div><strong>5 min</strong><span>Historical sample pair</span></div>
+        </div>
+        <figure class="evidence prototype-photo"><a href="images/prototype.jpeg"><img src="images/prototype.jpeg" alt="Breadboard prototype with a blue DHT11, a XIAO ESP32-C3, jumper wires, and a USB cable" decoding="async"></a><figcaption><strong>Figure 1.</strong> Assembled Smart Environmental Monitor prototype. Select any photograph or screenshot to open it at full size.</figcaption></figure>
+      </section>
 
-<section id="intro">
-<h2>1. Introduction</h2>
-<p>This project is an ESP32-C3 based environmental monitor. It measures temperature and humidity, publishes the data to ESP RainMaker, raises push notifications when temperature exceeds a user-set threshold, and can be controlled from the RainMaker app and by voice (Alexa / Google Assistant). Firmware updates are delivered over-the-air, and device health is tracked in Espressif Insights.</p>
-<div class="card">
-<b>Real-world use:</b> server cabinets, storage rooms, greenhouses and homes where overheating must be caught early and a fan switched on remotely.
-</div>
-<h3>Objectives</h3>
-<ul>
-  <li>Real-time monitoring and control with the RainMaker mobile app</li>
-  <li>FreeRTOS multitasking with no blocking delays</li>
-  <li>Push notification on critical temperature</li>
-  <li>Voice control of the fan via Alexa or Google Assistant</li>
-  <li>OTA firmware update; Espressif Insights dashboard</li>
-  <li>Automatic Wi-Fi recovery after power loss, and a physical reset/re-handshake button</li>
-</ul>
-</section>
+      <section id="hardware">
+        <h2>Hardware and wiring</h2>
+        <p>The USB-powered Seeed Studio XIAO ESP32-C3 uses a DHT11, an active buzzer, two LED outputs, and the onboard BOOT button. All connections share ground. The red LED represents the fan output in the verified prototype.</p>
+        <div class="table-wrap" role="region" aria-label="GPIO connection table" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Component</th><th scope="col">XIAO label</th><th scope="col">GPIO</th><th scope="col">Connection</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">DHT11</th><td>D2 / A2</td><td>4</td><td>3V3 power. DATA uses a 4.7–10 kΩ pull-up to 3V3 if the sensor board lacks one.</td></tr>
+              <tr><th scope="row">Red fan LED</th><td>D3 / A3</td><td>5</td><td>Active-high output with a series resistor, such as 220 Ω.</td></tr>
+              <tr><th scope="row">Active buzzer</th><td>D4 / SDA</td><td>6</td><td>Active-high alarm output.</td></tr>
+              <tr><th scope="row">Wi-Fi status LED</th><td>D5 / SCL</td><td>7</td><td>Active high with a series resistor. Indicates an assigned IP address.</td></tr>
+              <tr><th scope="row">Onboard BOOT button</th><td>BOOT / D9</td><td>9</td><td>Active-low input with internal pull-up. A long press requests a Wi-Fi reset.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h3>Hardware schematic</h3>
+        <figure class="diagram" aria-label="Wiring schematic">
+          <svg viewBox="0 0 660 306" role="img" aria-labelledby="wire-title wire-desc" xmlns="http://www.w3.org/2000/svg">
+            <title id="wire-title">Prototype connection schematic</title>
+            <desc id="wire-desc">XIAO ESP32-C3 supplies 3.3 volts to the DHT11. GPIO4 reads its data. GPIO5 and GPIO7 feed LEDs through series resistors. GPIO6 drives the active buzzer. These components share ground. GPIO9 is wired to the onboard BOOT button.</desc>
+            <rect class="node emph" x="24" y="22" width="190" height="244" rx="13"/>
+            <text x="43" y="50" class="svg-head">XIAO ESP32-C3</text>
+            <g class="wire"><path d="M214 79H446M214 103H446M214 142H446M214 174H446M214 206H446M214 238H446M214 252H314V283H624M592 113H624V283M592 142H624M592 174H624M592 206H624M592 238H624"/>
+            <path d="M350 79V84l-5 3 10 3-10 3 10 3-5 3v4M590 283v6m-10 0h20m-16 5h12m-9 5h6"/></g>
+            <g class="svg-text">
+              <text x="43" y="83">3V3</text><text x="43" y="107">D2 / GPIO4</text><text x="43" y="146">D3 / GPIO5</text>
+              <text x="43" y="178">D4 / GPIO6</text><text x="43" y="210">D5 / GPIO7</text><text x="43" y="242">D9 / GPIO9</text><text x="43" y="258">GND</text>
+              <text x="360" y="94">Pull-up*</text><text x="294" y="274">Common GND</text>
+            </g>
+            <g class="node"><rect x="446" y="64" width="146" height="61" rx="8"/><rect x="446" y="128" width="146" height="28" rx="6"/><rect x="446" y="160" width="146" height="28" rx="6"/><rect x="446" y="192" width="146" height="28" rx="6"/><rect x="446" y="224" width="146" height="28" rx="6"/></g>
+            <g class="svg-text"><text x="458" y="83">DHT11 · VCC</text><text x="458" y="105">DATA</text><text x="552" y="118">GND</text><text x="458" y="147">Resistor + red LED</text><text x="458" y="179">Active buzzer</text><text x="458" y="211">Resistor + Wi-Fi LED</text><text x="458" y="243">Onboard BOOT</text></g>
+          </svg>
+          <figcaption>Figure 2. Functional connection schematic based on the documented GPIO assignments. *Add an external DATA pull-up when the DHT11 board lacks one.</figcaption>
+        </figure>
+      </section>
 
-<section id="hardware">
-<h2>2. Hardware Design</h2>
-<h3>2.1 Block diagram</h3>
-<figure>
-<svg viewBox="0 0 760 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="System block diagram" style="width:100%;height:auto">
-  <style>
-    .b{fill:var(--card);stroke:var(--accent);stroke-width:1.5}
-    .t{fill:var(--fg);font:14px system-ui,sans-serif;text-anchor:middle}
-    .l{stroke:var(--muted);stroke-width:1.5;fill:none;marker-end:url(#a)}
-  </style>
-  <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--muted)"/></marker></defs>
-  <rect class="b" x="20" y="30" width="130" height="50" rx="8"/><text class="t" x="85" y="60">DHT11 (GPIO4)</text>
-  <rect class="b" x="20" y="110" width="130" height="50" rx="8"/><text class="t" x="85" y="140">Button (GPIO9)</text>
-  <rect class="b" x="20" y="190" width="130" height="50" rx="8"/><text class="t" x="85" y="220">Fan/LED (GPIO5)</text>
-  <rect class="b" x="20" y="250" width="130" height="40" rx="8"/><text class="t" x="85" y="275">Buzzer (GPIO6)</text>
-  <rect class="b" x="260" y="70" width="170" height="160" rx="10"/><text class="t" x="345" y="140">ESP32-C3</text><text class="t" x="345" y="162">FreeRTOS + RainMaker</text>
-  <rect class="b" x="540" y="30" width="190" height="50" rx="8"/><text class="t" x="635" y="60">Wi-Fi Router</text>
-  <rect class="b" x="540" y="110" width="190" height="50" rx="8"/><text class="t" x="635" y="140">RainMaker Cloud + Insights</text>
-  <rect class="b" x="540" y="190" width="190" height="50" rx="8"/><text class="t" x="635" y="210">Phone app / Alexa /</text><text class="t" x="635" y="228">Google Assistant</text>
-  <path class="l" d="M150 55 L260 110"/><path class="l" d="M150 135 L260 140"/>
-  <path class="l" d="M260 190 L150 213"/><path class="l" d="M260 210 L150 268"/>
-  <path class="l" d="M430 110 L540 55"/><path class="l" d="M540 135 L430 135"/><path class="l" d="M635 160 L635 190"/>
-</svg>
-<figcaption>Figure 1 - System block diagram (<span class="todo">replace/extend with your own drawing if you prefer</span>)</figcaption>
-</figure>
+      <section id="architecture">
+        <h2>System architecture and data flow</h2>
+        <p>Each successful reading goes to two paths. The cloud task handles live and historical reports, while the threshold task checks the local alarm. RainMaker routes incoming commands separately from the sensor pipeline.</p>
+        <figure class="diagram" aria-label="System architecture diagram">
+          <svg id="system-diagram" viewBox="0 0 680 486" role="img" aria-labelledby="arch-title arch-desc" xmlns="http://www.w3.org/2000/svg">
+            <title id="arch-title">Smart Environmental Monitor system architecture</title>
+            <desc id="arch-desc">DHT11 readings go to the sensor task, then to the cloud and threshold tasks. RainMaker Classic receives live data, history, alerts, and Insights diagnostics. App and Google Home commands return through a write callback. A control task drives the buzzer and red LED. OTA jobs travel over MQTT and images download over HTTPS to the inactive slot.</desc>
+            <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z"/></marker></defs>
+            <g class="links">
+              <path d="M340 58V84"/><path d="M300 128V145H105V165"/><path d="M380 128V145H340V165"/>
+              <path d="M105 213V248"/><path d="M172 282H200"/><path d="M340 213V248"/><path d="M400 213V225H487V317H400V335"/>
+              <path d="M574 213V237H444V248"/><path d="M226 303V324H116V335"/><path d="M480 281H572V335"/>
+              <path d="M170 381V403H296V386"/><path class="threshold-link" d="M20 358H9V151H265V165"/>
+              <path d="M340 386V427"/><path d="M572 381V427"/>
+            </g>
+            <g class="node"><rect x="250" y="16" width="180" height="42" rx="8"/><rect x="250" y="84" width="180" height="44" rx="8"/>
+              <rect x="18" y="165" width="174" height="48" rx="8"/><rect x="250" y="165" width="180" height="48" rx="8"/>
+              <rect x="490" y="165" width="168" height="48" rx="8"/><rect x="18" y="248" width="154" height="68" rx="8"/>
+              <rect class="emph" x="200" y="248" width="280" height="55" rx="8"/>
+              <rect x="20" y="335" width="192" height="46" rx="8"/><rect x="250" y="335" width="180" height="51" rx="8"/>
+              <rect x="490" y="335" width="168" height="46" rx="8"/><rect x="227" y="427" width="226" height="42" rx="8"/>
+              <rect x="490" y="427" width="168" height="42" rx="8"/>
+            </g>
+            <g class="svg-text centered">
+              <text x="340" y="42">DHT11 · GPIO4</text><text x="340" y="111">Sensor task · 5 s</text>
+              <text x="105" y="193">Cloud task</text><text x="340" y="193">Threshold task</text><text x="574" y="193">ESP Insights</text>
+              <text x="95" y="267">Live · 30 s</text><text x="95" y="286">History · 5 min</text><text x="95" y="305">via MQTT</text>
+              <text x="340" y="273" class="svg-head">RainMaker Classic</text><text x="340" y="291">App and Google Home</text>
+              <text x="116" y="363">Write callback</text><text x="340" y="365">GPIO control task</text>
+              <text x="574" y="363">OTA service</text><text x="340" y="453">Red LED and active buzzer</text>
+              <text x="574" y="445">Inactive app slot</text><text x="574" y="461">HTTPS image</text>
+            </g>
+          </svg>
+          <figcaption>Figure 3. Sensor, cloud, alarm, diagnostic, and OTA paths. The dashed arrow shows the threshold setting returned from the write callback to the alarm task.</figcaption>
+        </figure>
+      </section>
 
-<h3>2.2 Components and pin map</h3>
-<table>
-<tr><th>Component</th><th>ESP32-C3 pin</th><th>Notes</th></tr>
-<tr><td>DHT11 data</td><td>GPIO4</td><td>3.3 V, 10 k pull-up to 3.3 V if bare sensor</td></tr>
-<tr><td>Fan (LED / relay)</td><td>GPIO5</td><td>Series resistor 220 Ω for LED</td></tr>
-<tr><td>Buzzer (active)</td><td>GPIO6</td><td>Alarm</td></tr>
-<tr><td>Wi-Fi status LED</td><td>GPIO7</td><td>On = connected</td></tr>
-<tr><td>Push button</td><td>GPIO9</td><td>BOOT button; internal pull-up; reset / re-handshake</td></tr>
-</table>
-<h3>2.3 Schematic</h3>
-<figure>
-<img src="images/schematic.png" alt="Schematic">
-<figcaption>Figure 2 - Schematic <span class="todo">(draw in Fritzing / KiCad / Wokwi, export to images/schematic.png)</span></figcaption>
-</figure>
-<figure>
-<img src="images/prototype.jpg" alt="Prototype photo">
-<figcaption>Figure 3 - Prototype photo <span class="todo">(add your photo)</span></figcaption>
-</figure>
-</section>
+      <section id="firmware">
+        <h2>Firmware and FreeRTOS</h2>
+        <p>The firmware is written in C using ESP-IDF 6.1 and ESP RainMaker SDK v2.3.0. Initialization sets up NVS, GPIO, queues, network events, the RainMaker node, OTA, and Insights. A periodic software timer wakes the sensor task, with an initial sample requested at startup.</p>
+        <div class="table-wrap" role="region" aria-label="FreeRTOS task table" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Application task</th><th scope="col">Priority</th><th scope="col">Responsibility</th></tr></thead>
+            <tbody>
+              <tr><th scope="row"><code>sensor_task</code></th><td>5</td><td>Reads the DHT11 on notification, skips failed reads, and distributes successful samples.</td></tr>
+              <tr><th scope="row"><code>cloud_task</code></th><td>4</td><td>Consumes the latest sample and applies independent live and historical report deadlines.</td></tr>
+              <tr><th scope="row"><code>notify_task</code></th><td>4</td><td>Applies local threshold and hysteresis, then handles cloud alert timing.</td></tr>
+              <tr><th scope="row"><code>control_task</code></th><td>6</td><td>Drives GPIO5 and GPIO6 from queued fan and alarm commands.</td></tr>
+              <tr><th scope="row"><code>net_task</code></th><td>5</td><td>Handles the short-press reconnect request and waits on network event bits.</td></tr>
+              <tr><th scope="row"><code>button_task</code></th><td>7</td><td>Consumes BOOT-button edges from the GPIO ISR, debounces, and classifies press duration.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>These are the six tasks created by the application. The RainMaker SDK supplies OTA, with an application event handler for OTA status. MQTT events separately track readiness for cloud reports and alerts.</p>
+      </section>
 
-<section id="firmware">
-<h2>3. Firmware Development</h2>
-<p>Written in C with ESP-IDF (no Arduino) and ESP RainMaker.</p>
-<pre>env_monitor/
-├── CMakeLists.txt
-├── partitions.csv       (2x OTA slots)
-├── sdkconfig.defaults
-└── main/
-    ├── app_main.c       (tasks, RainMaker devices, recovery, button)
-    ├── CMakeLists.txt
-    └── idf_component.yml (DHT driver)</pre>
-</section>
+      <section id="cloud">
+        <h2>RainMaker Classic and controls</h2>
+        <h3>Provisioning</h3>
+        <p>The original ESP RainMaker app provisions the board over BLE to a 2.4 GHz Wi-Fi network. The node exposes <strong>Room Sensor</strong> with Temperature, Humidity, and Threshold, and <strong>Fan</strong> with a power toggle.</p>
+        <h3>Live readings and history</h3>
+        <p>Temperature and relative humidity are batched into a single live report on a 30-second schedule. Every five minutes, Simple Time-Series submits a point per parameter with the same synchronized epoch timestamp. Both line charts were verified in the original app. After an outage, reporting resumes with a fresh sample and skips missed intervals.</p>
+        <div class="media-grid media-grid-live">
+          <figure class="evidence phone-evidence"><a href="images/rainmaker-app-devices.jpeg"><img src="images/rainmaker-app-devices.jpeg" alt="Original ESP RainMaker app showing Room Sensor and Fan tiles" loading="lazy" decoding="async"></a><figcaption><strong>Figure 4.</strong> RainMaker Classic device view showing Room Sensor and Fan.</figcaption></figure>
+          <figure class="evidence"><a href="images/serial-live-telemetry.jpeg"><img src="images/serial-live-telemetry.jpeg" alt="Serial monitor showing DHT11 readings and combined Temperature and Humidity reports" loading="lazy" decoding="async"></a><figcaption><strong>Figure 5.</strong> Serial evidence of sensor sampling and combined live reports.</figcaption></figure>
+        </div>
+        <div class="media-grid media-grid-charts">
+          <figure class="evidence phone-evidence"><a href="images/temperature-chart.jpeg"><img src="images/temperature-chart.jpeg" alt="RainMaker Temperature history with Line selected" loading="lazy" decoding="async"></a><figcaption><strong>Figure 6.</strong> Temperature history in the original app, shown as a line chart.</figcaption></figure>
+          <figure class="evidence phone-evidence"><a href="images/humidity-chart.jpeg"><img src="images/humidity-chart.jpeg" alt="RainMaker Humidity history with Bar selected" loading="lazy" decoding="async"></a><figcaption><strong>Figure 7.</strong> Relative humidity history in the original app. This screenshot shows bar mode.</figcaption></figure>
+        </div>
+        <h3>Remote fan LED</h3>
+        <p>RainMaker writes the Fan power parameter, and the callback queues a GPIO5 command. The red LED can be controlled while the separate buzzer is active.</p>
+        <div class="media-grid media-grid-hardware">
+          <figure class="evidence hardware-photo"><a href="images/hardware-fan-off.jpeg"><img src="images/hardware-fan-off.jpeg" alt="Breadboard with the red fan indicator unlit and the green Wi-Fi LED lit" loading="lazy" decoding="async"></a><figcaption><strong>Figure 8.</strong> Fan output OFF. The green Wi-Fi indicator remains lit.</figcaption></figure>
+          <figure class="evidence hardware-photo"><a href="images/hardware-fan-on.jpeg"><img src="images/hardware-fan-on.jpeg" alt="Breadboard with the red fan indicator and green Wi-Fi LED both lit" loading="lazy" decoding="async"></a><figcaption><strong>Figure 9.</strong> Fan output ON, demonstrated by the red LED.</figcaption></figure>
+        </div>
+        <h3>Temperature threshold and notifications</h3>
+        <p>The adjustable threshold spans 20–60 °C in 1 °C steps, with a default of 35 °C. The buzzer turns on above the threshold and clears strictly below the threshold minus 1 °C. It works locally while offline. With MQTT ready, the firmware requests a mobile alert. An accepted submission starts a 60-second cooldown, and a failed attempt waits at least 15 seconds before a retry.</p>
+        <figure class="evidence phone-evidence centered-evidence"><a href="images/push-notification.jpeg"><img src="images/push-notification.jpeg" alt="Phone notification banner from ESP RainMaker warning of high temperature" loading="lazy" decoding="async"></a><figcaption><strong>Figure 10.</strong> Received high-temperature notification displayed over the RainMaker device view.</figcaption></figure>
+      </section>
 
-<section id="rtos">
-<h2>4. RTOS Implementation</h2>
-<table>
-<tr><th>Task</th><th>Function</th><th>Blocks on</th></tr>
-<tr><td>sensor_task (Task 1)</td><td>Reads DHT11, forwards data</td><td>Task notification from a software timer (5 s)</td></tr>
-<tr><td>cloud_task (Task 2)</td><td>Updates RainMaker parameters</td><td>Queue <code>s_q_cloud</code></td></tr>
-<tr><td>notify_task (Task 3)</td><td>Threshold + cooldown + hysteresis, raises alert</td><td>Queue <code>s_q_notify</code></td></tr>
-<tr><td>control_task (Task 4)</td><td>Drives fan and buzzer from app/voice/alarm</td><td>Queue <code>s_q_ctrl</code></td></tr>
-<tr><td>OTA (Task 5)</td><td>RainMaker OTA service + event handler</td><td>OTA events</td></tr>
-<tr><td>net_task</td><td>Wi-Fi recovery with exponential back-off</td><td>Event group (<code>NET_UP / NET_DOWN / NET_KICK</code>)</td></tr>
-<tr><td>button_task</td><td>Debounce, short vs long press</td><td>Queue from GPIO ISR</td></tr>
-</table>
-<p>No <code>vTaskDelay</code> is used for timing. Sampling uses a FreeRTOS software timer; all other tasks wait on queues, task notifications or event groups.</p>
-<h3>Wi-Fi recovery</h3>
-<p>On power restore the device boots, RainMaker reconnects using stored credentials, and <code>IP_EVENT_STA_GOT_IP</code> sets <code>NET_UP</code>. If the link drops, <code>NET_DOWN</code> triggers back-off retries (5 s → 60 s). A short press of the button forces disconnect and reconnect; a 3 s long press erases credentials for re-provisioning.</p>
-</section>
+      <section id="recovery">
+        <h2>Power and Wi-Fi recovery</h2>
+        <p>Physical USB power removal and restoration were tested. The board reconnected to Wi-Fi and RainMaker using stored settings.</p>
+        <p>The <strong>onboard BOOT button</strong> is the physical Wi-Fi reset control. While the firmware is running, a press of 50 ms to under three seconds requests a Wi-Fi reconnect. Hold it for at least three seconds and release to clear Wi-Fi provisioning. BLE re-provisioning, sensor monitoring, and remote fan LED control were verified afterward.</p>
+      </section>
 
-<section id="cloud">
-<h2>5. Cloud Integration (RainMaker)</h2>
-<p>Two devices are exposed: <b>Room Sensor</b> (temperature, humidity, threshold slider) and <b>Fan</b> (power toggle). Screenshots:</p>
-<figure><img src="images/app_home.png" alt="RainMaker app"><figcaption>Figure 4 - RainMaker app <span class="todo">(add screenshot)</span></figcaption></figure>
-</section>
+      <section id="diagnostics">
+        <h2>ESP Insights diagnostics</h2>
+        <p>Insights uses the existing RainMaker MQTT transport and shares its publish budget. The Classic dashboard received heap metrics, Wi-Fi RSSI, diagnostic events, and network variables. The active configuration polls heap and Wi-Fi every 30 seconds and schedules periodic Insights uploads at intervals of 60–240 seconds.</p>
+        <div class="metrics" aria-label="Observed heap readings">
+          <div><strong>90,252 B</strong><span>Free heap</span></div>
+          <div><strong>81,920 B</strong><span>Largest free block</span></div>
+          <div><strong>75,420 B</strong><span>Minimum free heap</span></div>
+        </div>
+        <p>Recent Wi-Fi RSSI was approximately −50 to −70 dBm. The earlier 1,700-byte allocation failure had no established cause. Later dashboard observations showed stable memory.</p>
+        <figure class="evidence"><a href="images/insights-node-version.jpeg"><img src="images/insights-node-version.jpeg" alt="Cropped Insights node table showing ESP32-C3, env_monitor, and project version 1.0.1" loading="lazy" decoding="async"></a><figcaption><strong>Figure 11.</strong> ESP Insights identifies the device project and firmware version.</figcaption></figure>
+        <div class="media-grid media-grid-insights">
+          <figure class="evidence"><a href="images/insights-memory.jpeg"><img src="images/insights-memory.jpeg" alt="ESP Insights graphs for free heap, largest free block, minimum free heap, and allocation failure" loading="lazy" decoding="async"></a><figcaption><strong>Figure 12.</strong> ESP Insights heap metrics and the recorded allocation failure.</figcaption></figure>
+          <figure class="evidence"><a href="images/insights-wifi.jpeg"><img src="images/insights-wifi.jpeg" alt="ESP Insights graphs for Wi-Fi connection state and RSSI" loading="lazy" decoding="async"></a><figcaption><strong>Figure 13.</strong> ESP Insights Wi-Fi connection and signal strength metrics.</figcaption></figure>
+        </div>
+      </section>
 
-<section id="notify">
-<h2>6. Push Notifications</h2>
-<p>When temperature exceeds the threshold, <code>esp_rmaker_raise_alert()</code> sends: <i>"Warning! High Temperature Detected: 40°C"</i>. A 60 s cooldown avoids spam, and a 1 °C hysteresis resets the alarm.</p>
-<figure><img src="images/notification.png" alt="Notification"><figcaption>Figure 5 - Notification on phone <span class="todo">(add screenshot)</span></figcaption></figure>
-</section>
+      <section id="ota">
+        <h2>Wireless OTA update</h2>
+        <p>RainMaker sends the job over MQTT, and the board downloads the application image over HTTPS. ESP-IDF writes the inactive app slot, validates the image, and changes the boot selection. Wi-Fi provisioning and RainMaker identity persisted. Automatic application rollback is disabled in the verified configuration.</p>
+        <p>The demonstrated update moved from <strong>v1.0.0 to v1.0.1</strong>. The board rebooted automatically into <code>ota_1</code> at <code>0x1D0000</code>, with a matching firmware version and ELF hash. The dashboard showed <strong>Finished, 100%, one successful node, zero failed nodes</strong>.</p>
+        <p>Each application slot holds 1,769,472 bytes. The v1.0.1 image occupies 1,721,632 bytes, leaving 47,840 bytes per slot.</p>
+        <figure class="evidence"><a href="images/rainmaker-ota-completion.jpeg"><img src="images/rainmaker-ota-completion.jpeg" alt="RainMaker OTA job marked Finished with one successful node, zero failed nodes, and 100 percent completion" loading="lazy" decoding="async"></a><figcaption><strong>Figure 14.</strong> Actual RainMaker dashboard result for the v1.0.1 OTA job. Identifiers have been masked. The boot slot and reconnection times below come from the verified serial capture.</figcaption></figure>
+      </section>
 
-<section id="voice">
-<h2>7. Voice Services</h2>
-<p>The RainMaker skill/action is linked in Alexa or Google Home. Example commands: <i>"Alexa, turn on the fan"</i>, <i>"Hey Google, turn off the fan"</i>. Commands arrive in the same write callback as app commands and are processed by <code>control_task</code>.</p>
-<figure><img src="images/voice.png" alt="Voice"><figcaption>Figure 6 - Voice control <span class="todo">(add screenshot)</span></figcaption></figure>
-</section>
+      <section id="voice">
+        <h2>Google Home and Gemini</h2>
+        <p>Manual Fan control in Google Home toggled the physical red LED through the linked RainMaker integration. In the Gemini demonstration, the user spoke the ON and OFF commands and tapped <strong>Send</strong> to submit each command. Both commands reached the same LED output.</p>
+        <div class="media-grid media-grid-voice">
+          <figure class="evidence voice-evidence"><a href="images/google-home-fan.jpeg"><img src="images/google-home-fan.jpeg" alt="Google Home favourites view showing the Fan tile" loading="lazy" decoding="async"></a><figcaption><strong>Figure 15.</strong> Fan tile used for manual control in Google Home.</figcaption></figure>
+          <figure class="evidence voice-evidence"><a href="images/gemini-fan-on.jpeg"><img src="images/gemini-fan-on.jpeg" alt="Gemini conversation showing the Turn the fan on command and a Google Home card that reads Off" loading="lazy" decoding="async"></a><figcaption><strong>Figure 16.</strong> Gemini ON command. The captured card reads Off. Figure 9 and the physical regression test provide the ON-state evidence.</figcaption></figure>
+          <figure class="evidence voice-evidence"><a href="images/gemini-fan-off.jpeg"><img src="images/gemini-fan-off.jpeg" alt="Gemini conversation showing the turn-off command and Fan Off on the Google Home card" loading="lazy" decoding="async"></a><figcaption><strong>Figure 17.</strong> Gemini OFF command and displayed Fan Off state.</figcaption></figure>
+        </div>
+      </section>
 
-<section id="ota">
-<h2>8. OTA Firmware Update</h2>
-<p>Two OTA partitions are used. Version 1.0.0 was flashed over USB; version 1.1.0 (<span class="todo">describe the change, e.g. new default threshold</span>) was uploaded to RainMaker and deployed remotely without physical access.</p>
-<figure><img src="images/ota.png" alt="OTA"><figcaption>Figure 7 - OTA job <span class="todo">(add screenshot)</span></figcaption></figure>
-</section>
+      <section id="results">
+        <h2>Experimental results</h2>
+        <p>The observations below combine sanitized serial measurements, cloud dashboard results, and physical verification.</p>
+        <div class="metrics" aria-label="Post-OTA measurements">
+          <div><strong>4.500 s</strong><span>Wi-Fi reconnected</span></div>
+          <div><strong>7.013 s</strong><span>MQTT reconnected</span></div>
+          <div><strong>100%</strong><span>OTA dashboard completion</span></div>
+        </div>
+        <div class="table-wrap" role="region" aria-label="Functional verification results" tabindex="0">
+          <table>
+            <thead><tr><th scope="col">Test</th><th scope="col">Observed result</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Sampling and live telemetry</th><td>5-second sensor timer and a 30-second live schedule. The 16-minute validation captured 32 combined reports, with 29 intervals of 30 seconds and two of 35 seconds.</td></tr>
+              <tr><th scope="row">History and charts</th><td>Three accepted temperature/humidity pairs, 300 seconds apart, with matching timestamps within each pair. Fresh post-OTA history and both line charts verified at 14:50 on 9 December 2026 (MYT).</td></tr>
+              <tr><th scope="row">OTA and reconnection</th><td>v1.0.0 → v1.0.1 over HTTPS. One successful node, zero failed nodes. Serial confirmed <code>ota_1</code>, the ELF hash, and both reconnection times.</td></tr>
+              <tr><th scope="row">Alarm and control</th><td>Buzzer activation and deactivation, phone push receipt, and remote fan LED control verified. Core functions continued working after OTA.</td></tr>
+              <tr><th scope="row">Power loss and provisioning</th><td>Automatic recovery after USB power restoration. Physical BOOT-button Wi-Fi reset and BLE re-provisioning verified.</td></tr>
+              <tr><th scope="row">Diagnostics</th><td>Heap, RSSI, diagnostic events, and network variables observed on the Insights dashboard. RSSI recently ranged approximately from −50 to −70 dBm.</td></tr>
+              <tr><th scope="row">Voice and manual control</th><td>Google Home manual control and Gemini spoken ON/OFF commands with manual Send operated the red LED.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">Serial confirms the history publish requests were accepted. App verification confirms fresh history and chart availability. Individual cloud points were not reconciled against each serial value and timestamp.</p>
+      </section>
 
-<section id="insights">
-<h2>9. Espressif Insights Dashboard</h2>
-<p>Insights shows device uptime, heap usage, Wi-Fi RSSI, reboot reasons and logs.</p>
-<figure><img src="images/insights.png" alt="Insights"><figcaption>Figure 8 - Insights dashboard <span class="todo">(add screenshot)</span></figcaption></figure>
-</section>
+      <section id="challenges">
+        <h2>Engineering challenges and limitations</h2>
+        <dl class="findings">
+          <div><dt>Classic and Neo mismatch</dt><dd>Provisioning Classic firmware to Neo through ESP RainMaker Home caused repeated MQTT EOF errors. The original ESP RainMaker app restored Classic connectivity.</dd></div>
+          <div><dt>DHT11 phase B timeouts</dt><dd>A jumper connection problem was identified during continuity checks. Correcting the connection restored successful sensor readings.</dd></div>
+          <div><dt>Shared MQTT budget</dt><dd>Frequent individual updates depleted publish credits. Batching live values and reporting history separately reduced routine sensor traffic to about 2.4 publishes per minute against 12 credits replenished per minute, before other traffic. No exhaustion warnings were observed during the 16-minute verification.</dd></div>
+          <div><dt>Insights initialization warning</dt><dd>The Insights helper encountered an already-created default event loop and continued. The dashboard subsequently received diagnostics.</dd></div>
+          <div><dt>Operational limits</dt><dd>History requires valid readings, synchronized time, and MQTT readiness. Missed intervals are skipped. OTA capacity is limited, and recovery from an unusable selected image requires the saved application and an authorized serial recovery.</dd></div>
+        </dl>
+      </section>
 
-<section id="results">
-<h2>10. Results, Challenges and Accomplishments</h2>
-<table>
-<tr><th>Feature</th><th>Result</th></tr>
-<tr><td>Sensor update to app</td><td class="todo">e.g. every 5 s, delay ~1 s</td></tr>
-<tr><td>Notification latency</td><td class="todo">measure and fill in</td></tr>
-<tr><td>Wi-Fi recovery after power cycle</td><td class="todo">e.g. 8 s</td></tr>
-<tr><td>Voice command response</td><td class="todo">e.g. ~2 s</td></tr>
-<tr><td>OTA time</td><td class="todo">e.g. 40 s</td></tr>
-</table>
-<h3>Challenges</h3>
-<ul><li class="todo">Write 3-4 real problems you hit (e.g. provisioning, DHT timing, voice linking) and how you solved them.</li></ul>
-<h3>Future work</h3>
-<ul><li>Add OLED display, more sensors (MQ-135), custom mobile app.</li></ul>
-</section>
+      <section id="demo">
+        <h2>Demonstration video</h2>
+        <div class="video-frame">
+          <iframe class="video-embed" src="https://www.youtube-nocookie.com/embed/2dGcclXifAY"
+            title="Smart Environmental Monitor project demonstration" loading="lazy"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+        </div>
+        <p class="video-link"><a href="https://youtu.be/2dGcclXifAY">Watch the demonstration on YouTube</a></p>
+      </section>
 
-<section id="video">
-<h2>11. Video Demonstration</h2>
-<div class="video">
-  <iframe src="https://www.youtube.com/embed/YOUR_VIDEO_ID" title="Demo video" allowfullscreen></iframe>
-</div>
-<p><span class="todo">Replace YOUR_VIDEO_ID with your YouTube ID.</span> Also provide the direct link in your submission PDF.</p>
-</section>
+      <section id="conclusion">
+        <h2>Conclusion and references</h2>
+        <p>The project verified local sensing and alarms, cloud telemetry and history, remote control, provisioning recovery, diagnostics, and an actual wireless firmware update. Separating the sampling and reporting schedules preserved responsive local behavior while reducing MQTT traffic.</p>
+        <ul class="references">
+          <li><a href="https://github.com/AhmadFudhail22/env_monitor#readme">Project README and verification record</a></li>
+          <li><a href="https://github.com/AhmadFudhail22/env_monitor/blob/main/main/app_main.c">Firmware implementation</a></li>
+          <li><a href="https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/">Seeed Studio XIAO ESP32-C3 pinout</a></li>
+          <li><a href="https://docs.rainmaker.espressif.com/docs/product_overview/integrated_solutions/esp-insights/">Espressif documentation for ESP Insights</a></li>
+          <li><a href="https://docs.rainmaker.espressif.com/docs/dev/dashboard-cli/dashboard-user-guide-ota/">ESP RainMaker Classic OTA tasks</a></li>
+          <li><a href="https://docs.rainmaker.espressif.com/docs/dev/firmware/fw_usage_guides/voice-assistant-usage/">ESP RainMaker voice integration</a></li>
+          <li><a href="https://ulearn.utp.edu.my/course/index.php?browse=courses&amp;categoryid=226&amp;page=2&amp;perpage=20">UTP ULearn course listing</a></li>
+        </ul>
+      </section>
 
-</main>
-<footer>EGB 4143 - UTP - September 2026</footer>
+      <section id="team">
+        <h2>Project team</h2>
+        <p>Universiti Teknologi PETRONAS · September 2026 Semester</p>
+        <p>EGB 4143 · Real-Time Embedded Systems<br>Lecturer: Assoc Prof Ir. Dr. Mohd Zuki Yusoff</p>
+        <ul>
+          <li>Ahmad Fudhail Bin Mohd Farizal (22006651)</li>
+          <li>Muhammad Ammar Bin Mohamad Ali (22012177)</li>
+        </ul>
+        <p><a href="https://github.com/AhmadFudhail22/env_monitor">Smart Environmental Monitor source repository</a></p>
+      </section>
+    </main>
+  </div>
+
+  <footer class="wrap footer"><span>EGB 4143 · Universiti Teknologi PETRONAS</span><a href="#top">Back to top ↑</a></footer>
 </body>
 </html>
